@@ -1,0 +1,32 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "mixinextras": {"minVersion": "0.5.0"},
+  "package": "art.arcane.auramprogression.mixin",
+  "plugin": "art.arcane.auramprogression.mixin.ProgressionMixinPlugin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "auramprogression.refmap.json",
+  "mixins": [
+    "adapt.DiscoveryInsightMixin",
+    "felling.PlayerTreeCutMixin",
+    "felling.TreeRemovalMixin",
+    "skillassign.DimensionExhaustionMixin",
+    "questadapt.QuestRewardClaimMixin",
+    "questadapt.QuestRewardOwnershipMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "server": [],
+  "client": [
+    "questadapt.DimensionChapterVisibilityMixin",
+    "adapt.InsightHudMixin",
+    "jade.JadeOverlayMixin",
+    "insight.JadeEntityTooltipMixin",
+    "insight.NeatHealthBarMixin",
+    "adapt.AdaptToastLookMixin",
+    "adapt.AdaptToastWidgetMixin",
+    "adapt.AdaptTrackerTintMixin",
+    "adapt.AdaptHudPaintMixin"
+  ]
+}

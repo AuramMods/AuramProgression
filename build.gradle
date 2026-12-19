@@ -1,0 +1,127 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '6.0.54'
+    id 'org.spongepowered.mixin' version '0.7.38'
+}
+
+version = mod_version
+group = 'art.arcane.auramprogression'
+base.archivesName = mod_name
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+jarJar.enable()
+
+minecraft {
+    mappings channel: 'official', version: minecraft_version
+}
+
+mixin {
+    add sourceSets.main, 'auramprogression.refmap.json'
+    config 'mixins.auramprogression.json'
+}
+
+repositories {
+    ivy {
+        name = 'AuramInterface'
+        url = 'https://github.com/AuramMods/AuramInterface/releases/download'
+        patternLayout { artifact 'v[revision]/[artifact]-[revision].[ext]' }
+        metadataSources { artifact() }
+        content { includeModule 'auram.releases', 'AuramInterface' }
+    }
+    ivy {
+        name = 'Auram pack pinned mods'
+        url = 'https://raw.githubusercontent.com/AuramMods/Auram'
+        patternLayout {
+            artifact '[revision]/minecraft/mods/[artifact].[ext]'
+        }
+        metadataSources { artifact() }
+        content {
+            includeModule 'auram.pack', 'AuramAdapt-3.0.14'
+        }
+    }
+    maven {
+        url = 'https://maven.ftb.dev/releases'
+        content { includeGroup 'dev.ftb.mods' }
+    }
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+    mavenCentral()
+}
+
+configurations {
+    packAdaptHookTest
+}
+
+tasks.named('test', Test) {
+    inputs.files(configurations.packAdaptHookTest)
+    inputs.file(layout.projectDirectory.file('docs/ADAPT_MIXIN_MIGRATION.md'))
+    systemProperty 'auram.test.adaptMigrationDoc', layout.projectDirectory.file('docs/ADAPT_MIXIN_MIGRATION.md').asFile.absolutePath
+    doFirst {
+        systemProperty 'auram.test.packAdaptJar', configurations.packAdaptHookTest.singleFile.absolutePath
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    implementation(fg.deobf("auram.releases:AuramInterface:${interface_version}") { transitive = false })
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    compileOnly(annotationProcessor('io.github.llamalad7:mixinextras-common:0.5.0'))
+    implementation(jarJar('io.github.llamalad7:mixinextras-forge:0.5.0')) {
+        jarJar.ranged(it, '[0.5.0,)')
+    }
+
+    def localAdapt = findProperty('auramAdaptJar')
+    if (localAdapt) {
+        compileOnly files(localAdapt)
+        testImplementation files(localAdapt)
+        packAdaptHookTest files(localAdapt)
+    } else {
+        def adaptForge = 'auram.pack:AuramAdapt-3.0.14:7d4c6cdde963b8209a232c786045c511b8fec216'
+        compileOnly(adaptForge) { transitive = false }
+        testImplementation(adaptForge) { transitive = false }
+        packAdaptHookTest(adaptForge) { transitive = false }
+    }
+    compileOnly(fg.deobf('maven.modrinth:jade:LecuGude') { transitive = false })
+    def ftbLibrary = 'dev.ftb.mods:ftb-library-forge:2001.2.12'
+    compileOnly(fg.deobf(ftbLibrary) { transitive = false })
+    testImplementation(fg.deobf(ftbLibrary) { transitive = false })
+    compileOnly(fg.deobf('dev.ftb.mods:ftb-teams-forge:2001.3.1') { transitive = false })
+    compileOnly(fg.deobf('maven.modrinth:architectury-api:1MKTLiiG') { transitive = false })
+    compileOnly(fg.deobf('dev.ftb.mods:ftb-quests-forge:2001.4.17') { transitive = false })
+
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.named('processResources', ProcessResources) {
+    def properties = [mod_id: mod_id, mod_name: mod_name, mod_version: mod_version, interface_version: interface_version]
+    inputs.properties properties
+    filesMatching('META-INF/mods.toml') { expand properties }
+}
+
+tasks.named('compileJava', JavaCompile) {
+    options.incremental = false
+    options.encoding = 'UTF-8'
+    outputs.file(layout.buildDirectory.file('tmp/compileJava/compileJava-refmap.json'))
+    outputs.file(layout.buildDirectory.file('tmp/compileJava/compileJava-mappings.tsrg'))
+}
+
+tasks.named('jar', Jar) {
+    archiveClassifier = 'slim'
+    manifest.attributes('Implementation-Title': mod_name, 'Implementation-Version': mod_version,
+            'MixinConfigs': 'mixins.auramprogression.json')
+    finalizedBy 'reobfJar'
+}
+
+tasks.named('jarJar') {
+    archiveClassifier = ''
+    manifest.from(tasks.jar.manifest)
+    finalizedBy 'reobfJarJar'
+}
+
+reobf {
+    jarJar {
+        extraMappings.from layout.buildDirectory.file('tmp/compileJava/compileJava-mappings.tsrg')
+    }
+}
+
+tasks.named('assemble') { dependsOn 'reobfJarJar' }

@@ -1,0 +1,19 @@
+{
+  "ftbquests.task.auram.adapt_skill_level": "Adapt Skill Level",
+  "ftbquests.reward.auram.adapt_skill_xp": "Adapt Skill XP",
+  "ftbquests.reward.auram.adapt_knowledge": "Adapt Knowledge",
+  "ftbquests.reward.auram.adapt_power": "Adapt Power",
+  "auram.quest.adapt.levels": "Reach the required Adapt skill levels",
+  "auram.quest.adapt.required_level": "%s · Level %s",
+  "auram.quest.adapt.requirements": "Skill requirements (namespace:skill=level)",
+  "auram.quest.adapt.skill": "Adapt skill ID",
+  "auram.quest.adapt.amount": "Amount",
+  "auram.quest.adapt.waiting": "Adapt is still loading your progression. Try claiming this reward again.",
+  "auram.quest.adapt.invalid_reward": "This Adapt reward has an invalid skill or amount. Contact a pack admin.",
+  "auram.quest.adapt.unassigned": "Discover the reward’s Adapt skill before claiming it.",
+  "auram.quest.dimension.arrival": "Arrive in the realm to unlock %s",
+  "auram.quest.dimension.milestone": "Complete the fieldwork described below",
+  "auram.quest.reward.adapt_skill_xp": "+%s Skill XP (%s)",
+  "auram.quest.reward.adapt_knowledge": "+%s Knowledge (%s)",
+  "auram.quest.reward.adapt_power": "+%s Ability Power"
+}
