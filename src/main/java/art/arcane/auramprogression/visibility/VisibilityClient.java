@@ -33,6 +33,7 @@ public final class VisibilityClient {
     private record Puff(Vec3 point, Particle particle) {}
 
     private static final int REFRESH_TICKS = 4;
+    private static final int VENT_RENEWAL_GRACE = 2;
     private static final Map<Cloud, Puff[]> clouds = new HashMap<>();
     private static final List<Particle> edges = new ArrayList<>();
     private static int phase;
@@ -106,13 +107,18 @@ public final class VisibilityClient {
         }
     }
 
+    static boolean timedOut(VisibilityShape field, long estimatedTime) {
+        int grace = field.kind() == Kind.VENT && field.rank() == 3 ? VENT_RENEWAL_GRACE : 0;
+        return estimatedTime - field.expires() >= grace;
+    }
+
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || fields.isEmpty()) return;
         var client = Minecraft.getInstance();
         if (client.isPaused() || client.level == null || client.player == null) return;
-        if (fields.stream().anyMatch(field -> field.expires() <= serverTime)) {
-            replace(fields.stream().filter(field -> field.expires() > serverTime).toList());
+        if (fields.stream().anyMatch(field -> timedOut(field, serverTime))) {
+            replace(fields.stream().filter(field -> !timedOut(field, serverTime)).toList());
         }
         boolean refreshEdges = changed || phase == 0;
         if (refreshEdges) clearEdges();
@@ -185,7 +191,9 @@ public final class VisibilityClient {
             double width = shape.startRadius() + (shape.radius() - shape.startRadius()) * along;
             double angle = index * 2.4 + serverTime * 0.1;
             Vec3 edge = side.scale(Math.cos(angle) * width).add(up.scale(Math.sin(angle) * width));
-            var particle = puff(client, shape.start().add(axis.scale(along)).add(edge), true);
+            Vec3 point = shape.start().add(axis.scale(along)).add(edge);
+            if (client.gameRenderer.getMainCamera().getPosition().distanceToSqr(point) < 1.0) continue;
+            var particle = puff(client, point, true);
             if (particle != null) edges.add(particle);
         }
     }
@@ -196,8 +204,10 @@ public final class VisibilityClient {
         if (particle == null) return null;
         particle.setParticleSpeed(0, 0, 0);
         particle.setLifetime(edge ? 6 : 16);
-        if (edge) particle.setColor(0.56F, 0.87F, 1F);
-        else {
+        if (edge) {
+            particle.scale(0.24F);
+            particle.setColor(0.56F, 0.87F, 1F);
+        } else {
             particle.scale(1.25F);
             particle.setColor(0.34F, 0.31F, 0.29F);
         }

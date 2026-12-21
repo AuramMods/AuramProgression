@@ -19,6 +19,16 @@ public class VisibilityShapeTest {
     private static final Vec3 BEYOND = new Vec3(4, 65, 0);
 
     @Test
+    public void onlyRenewableVentsWaitForAnInFlightRefresh() {
+        var held = VisibilityShape.vent(OWNER, OBSERVER, BEYOND, 3, 160);
+        assertFalse(VisibilityClient.timedOut(held, 160));
+        assertFalse(VisibilityClient.timedOut(held, 161));
+        assertTrue(VisibilityClient.timedOut(held, 162));
+        assertTrue(VisibilityClient.timedOut(VisibilityShape.vent(OWNER, OBSERVER, BEYOND, 2, 160), 160));
+        assertTrue(VisibilityClient.timedOut(VisibilityShape.ash(OWNER, CENTER, 3, 100), 160));
+    }
+
+    @Test
     public void missingWakeAndUnusedCutEndpointsHaveZeroRadius() {
         for (boolean start : List.of(true, false)) {
             var endpoint = VisibilityUniforms.point(null, start);
