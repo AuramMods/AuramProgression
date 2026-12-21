@@ -62,10 +62,9 @@ public final class ProgressionMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static String optionalTarget(String mixinClassName) {
-        if (mixinClassName.startsWith("art.arcane.auramprogression.mixin.skillassign.")) {
-            return "art.arcane.adapt.api.AdaptApi";
-        }
         return switch (mixinClassName) {
+            case "art.arcane.auramprogression.mixin.visibility.IrisVisibilityMixin" ->
+                    "net.irisshaders.iris.uniforms.CommonUniforms";
             case "art.arcane.auramprogression.mixin.questadapt.QuestRewardClaimMixin" ->
                     "dev.ftb.mods.ftbquests.quest.TeamData";
             case "art.arcane.auramprogression.mixin.questadapt.QuestRewardOwnershipMixin" ->

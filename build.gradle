@@ -19,6 +19,10 @@ mixin {
 }
 
 repositories {
+    maven {
+        url = 'https://www.cursemaven.com'
+        content { includeModule 'curse.maven', 'oculus-581495' }
+    }
     ivy {
         name = 'AuramInterface'
         url = 'https://github.com/AuramMods/AuramInterface/releases/download'
@@ -27,15 +31,11 @@ repositories {
         content { includeModule 'auram.releases', 'AuramInterface' }
     }
     ivy {
-        name = 'Auram pack pinned mods'
-        url = 'https://raw.githubusercontent.com/AuramMods/Auram'
-        patternLayout {
-            artifact '[revision]/minecraft/mods/[artifact].[ext]'
-        }
+        name = 'AuramAdapt'
+        url = 'https://github.com/AuramMods/AuramAdapt/releases/download'
+        patternLayout { artifact 'v[revision]/[artifact]-[revision].[ext]' }
         metadataSources { artifact() }
-        content {
-            includeModule 'auram.pack', 'AuramAdapt-3.0.14'
-        }
+        content { includeModule 'auram.releases', 'AuramAdapt' }
     }
     maven {
         url = 'https://maven.ftb.dev/releases'
@@ -76,11 +76,12 @@ dependencies {
         testImplementation files(localAdapt)
         packAdaptHookTest files(localAdapt)
     } else {
-        def adaptForge = 'auram.pack:AuramAdapt-3.0.14:7d4c6cdde963b8209a232c786045c511b8fec216'
+        def adaptForge = "auram.releases:AuramAdapt:${adapt_version}"
         compileOnly(adaptForge) { transitive = false }
         testImplementation(adaptForge) { transitive = false }
         packAdaptHookTest(adaptForge) { transitive = false }
     }
+    compileOnly('curse.maven:oculus-581495:6020952') { transitive = false }
     compileOnly(fg.deobf('maven.modrinth:jade:LecuGude') { transitive = false })
     def ftbLibrary = 'dev.ftb.mods:ftb-library-forge:2001.2.12'
     compileOnly(fg.deobf(ftbLibrary) { transitive = false })
@@ -93,7 +94,7 @@ dependencies {
 }
 
 tasks.named('processResources', ProcessResources) {
-    def properties = [mod_id: mod_id, mod_name: mod_name, mod_version: mod_version, interface_version: interface_version]
+    def properties = [mod_id: mod_id, adapt_version: adapt_version, mod_name: mod_name, mod_version: mod_version, interface_version: interface_version]
     inputs.properties properties
     filesMatching('META-INF/mods.toml') { expand properties }
 }

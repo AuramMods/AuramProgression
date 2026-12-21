@@ -119,3 +119,33 @@ payout. Journal rewards have their own per-player receipts. Auram chapters
 collect Adapt XP, Knowledge and Power automatically. AuramProgression retries a
 deferred payout once the profile and skill are ready. Use the Journal for
 the main Adapt Knowledge budget and smaller one-time XP awards.
+
+## Offer an action
+
+Use the mod's ordinary controls when they don't conflict with normal item
+use. Otherwise register one stable ID with `AdaptActions.register`. Return
+`null` from the preview when the action doesn't fit the player's target or
+equipment. For a visible action, return an `Offer` with a short label and
+whether the player can use it now. Include the cost or remaining cooldown.
+Previews run every five ticks and again at use. Don't pay, award XP, load
+a chunk or change the target in a preview.
+
+On `START`, recheck the live target, permissions, rank and resources. Return
+false for a single press. Return true to receive `HOLD` each server tick.
+Recheck the conditions while held. Returning false ends the action. Clear
+temporary state on `STOP`, including release, timeout and player departure.
+The client sends the ID and phase, never the price, rank or destination.
+
+## Preserve an old unlock
+
+Register a personal proof source with `LegacyUnlocks.register` before login.
+Read the original milestone from the joining player. Use `LegacyUnlocks.eligible`
+for the old-or-new proof check, not for assignment, arrival, permission or
+equipment checks. A player can own a rank while deciding whether to keep it.
+Check the active rank before applying the effect. The server keeps the first
+snapshot across reconnects and retries import when the profile becomes ready.
+
+For a last-chance save, register a read-only preview and a payment callback
+with `RescueWindow`. A successful payment starts 30 seconds of recovery for
+all custom saves. A failed attempt leaves the next eligible rescue available.
+Use `tryRescue` for a pre-death intervention such as Void Anchor.

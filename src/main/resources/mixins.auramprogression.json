@@ -10,7 +10,9 @@
     "adapt.DiscoveryInsightMixin",
     "felling.PlayerTreeCutMixin",
     "felling.TreeRemovalMixin",
-    "skillassign.DimensionExhaustionMixin",
+    "skillassign.DimensionPlatformMixin",
+    "skillassign.DimensionSonicMixin",
+    "visibility.AshSightMixin",
     "questadapt.QuestRewardClaimMixin",
     "questadapt.QuestRewardOwnershipMixin"
   ],
@@ -19,6 +21,8 @@
   },
   "server": [],
   "client": [
+    "skillassign.DimensionGloamMixin",
+    "visibility.IrisVisibilityMixin",
     "questadapt.DimensionChapterVisibilityMixin",
     "adapt.InsightHudMixin",
     "jade.JadeOverlayMixin",

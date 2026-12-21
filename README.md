@@ -2,7 +2,7 @@
 
 AuramProgression owns the single `auram` Adapt addon, XP, access rules, Dimension skills, Insight, and shared quest tasks and rewards.
 
-Install `AuramProgression-1.0.0.jar` on both sides with AuramCore 1.0.438 or later, AuramInterface 1.0.0 or later and optional Adapt 3.x. Older releases of Core already include this functionality. See the [skill API](docs/SKILL_API.md) and [hook inventory](docs/ADAPT_MIXIN_MIGRATION.md).
+Install `AuramProgression-1.0.1.jar` on both sides with AuramCore 1.0.438 or later, AuramInterface 1.0.0 or later and optional AuramAdapt 3.0.15 or later. Older releases of Core already include this functionality. See the [skill API](docs/SKILL_API.md) and [hook inventory](docs/ADAPT_MIXIN_MIGRATION.md).
 
 Build for Minecraft 1.20.1 and Forge 47.4.10 with Java 17 and `./gradlew clean build --no-daemon`. Publish the reobfuscated `AuramProgression-<version>.jar` from `build/libs`, not a development or slim jar. Set `mod_version` in `gradle.properties` for later releases.
 

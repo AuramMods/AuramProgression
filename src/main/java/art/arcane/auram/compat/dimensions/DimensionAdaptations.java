@@ -7,81 +7,153 @@ import art.arcane.adapt.api.content.AdaptationConfig;
 import art.arcane.adapt.api.content.SimpleAdaptation;
 import art.arcane.adapt.api.content.StatLines;
 import art.arcane.adapt.api.event.AdaptationLearnEvent;
+import art.arcane.adapt.api.preference.CommonPreferences;
+import art.arcane.adapt.api.preference.PlayerPreference;
 import art.arcane.adapt.api.text.MessageBundle;
+import art.arcane.adapt.api.text.Text;
 import art.arcane.adapt.mod.platform.entity.ModPlayerRef;
 import art.arcane.adapt.platform.event.Handle;
 import art.arcane.adapt.platform.value.Id;
 import art.arcane.auram.compat.adapt.AuramAdapt;
 import art.arcane.auram.compat.adapt.AuramSkills;
 import art.arcane.auram.compat.adapt.GameplaySkillXp;
+import art.arcane.auram.compat.adapt.LegacyUnlocks;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import static art.arcane.auram.compat.dimensions.DimensionSkill.*;
 
 public final class DimensionAdaptations {
-    private static final Map<Id, Perk> BY_ID = new HashMap<>();
+    static final PlayerPreference<CommonPreferences.Toggle> DIRECTIONS =
+            CommonPreferences.toggle("sandsight-directions", Text.literal("Sandsight directions"));
+    static final PlayerPreference<CommonPreferences.Toggle> MARKS =
+            CommonPreferences.toggle("dimension-marks", Text.literal("Visual markers"));
 
     public enum Perk {
-        TRAIL_RATIONS(EARTHLING, "trail_rations", "Trail Rations", "bread", "village", "Reach a village.",
-                "Ordinary food restores up to %d extra saturation points", 2, 4, 6),
-        DEEP_DELVER(EARTHLING, "deep_delver", "Deep Delver", "iron_pickaxe", "diamonds", "Recover a diamond in the Overworld.",
-                "Earn %d%% more mining experience from Overworld ores", 30, 60, 100),
-        BLAST_COVER(EARTHLING, "blast_cover", "Blast Cover", "shield", "creeper", "Defeat a creeper in the Overworld.",
-                "Take %d%% less damage from creeper blasts", 20, 35, 50),
+        TRAIL_RATIONS(EARTHLING, "trail_rations", "Storm Sense", "lightning_rod", "village", "Reach a village.",
+                "Hear and see lightning strikes within 32 blocks 3 seconds early.",
+                "Find the nearest reachable roof within 8 blocks.",
+                "Point at an exposed lightning rod within 16 blocks and use Adapt action to ground the strike.",
+                "Automatic warning. Free. No cooldown."),
+        DEEP_DELVER(EARTHLING, "deep_delver", "Sounding Pick", "iron_pickaxe", "diamonds", "Recover a diamond in the Overworld.",
+                "Tap stone to hear the nearest opening up to 16 blocks below.",
+                "Identify water, lava or an empty cavern.",
+                "Trace the cavern roof and mark a clear shaft away from lava.",
+                "Aim a pick at stone and use Adapt action. No wear. 2-second cooldown."),
+        BLAST_COVER(EARTHLING, "blast_cover", "Hold the Door", "iron_door", "creeper", "Defeat a creeper in the Overworld.",
+                "Face a creeper with your shield raised to save blocks behind you.",
+                "Use Adapt action on a door to guard it against one blast for 60 seconds.",
+                "Crouch and mark a shelter instead. Save a 7-block cube from one blast while occupied.",
+                "Free. One mark at a time. No cooldown."),
 
         CINDER_STOMACH(HELLSCAPE, "cinder_stomach", "Cinder Stomach", "magma_cream", "blaze", "Defeat a blaze in the Nether.",
-                "Absorb a fire hit and snuff its flames for %d hundredths of saturation per point of damage", 45, 32, 20),
-        ASHEN_EDGE(HELLSCAPE, "ashen_edge", "Ashen Edge", "stone_sword", "wither_skeleton", "Defeat a wither skeleton in the Nether.",
-                "Deal %d%% more direct melee damage to hostile undead", 24, 40, 60),
-        WITHERING_RESOLVE(HELLSCAPE, "withering_resolve", "Withering Resolve", "wither_skeleton_skull", "ancient_debris", "Recover ancient debris in the Nether.",
-                "Take %d%% less damage from Wither and wither skulls", 35, 60, 85),
+                "Spend 1 saturation to absorb a fire hit and put yourself out.",
+                "Use Adapt action to breathe stored fire through 8 blocks of smoke.",
+                "Aim at an idle furnace, smoker or blast furnace to fuel it for 20 seconds instead.",
+                "Automatic catch. Stores one hit. 3-second catch cooldown."),
+        ASHEN_EDGE(HELLSCAPE, "ashen_edge", "Ash Walker", "magma_block", "wither_skeleton", "Defeat a wither skeleton in the Nether.",
+                "Launch across lava from a magma block.",
+                "Crust your landing on lava for 3 seconds.",
+                "Sprint to leave a 3-second path on the lava for your party.",
+                "Use Adapt action on magma. Free. 8-second cooldown."),
+        WITHERING_RESOLVE(HELLSCAPE, "withering_resolve", "Wither Crown", "wither_skeleton_skull", "ancient_debris", "Recover ancient debris in the Nether.",
+                "Catch one Wither effect before it hurts you.",
+                "Your next melee hit passes it to a monster.",
+                "Face a flying wither skull and use Adapt action to spend the crown and stun nearby monsters for 3 seconds.",
+                "Automatic catch. Free. 10-second catch cooldown."),
 
         CLOUDSTEP(HEAVENLY, "cloudstep", "Cloudstep", "feather", "skyroot", "Gather a Skyroot Log in the Aether.",
-                "Subtract %d blocks from the fall distance used for fall damage", 5, 9, 14),
-        CROSSWIND(HEAVENLY, "crosswind", "Crosswind", "tipped_arrow", "slider", "Defeat a Slider in the Aether.",
-                "Take %d%% less projectile damage while falling or using an elytra", 30, 50, 70),
-        SKY_VANGUARD(HEAVENLY, "sky_vanguard", "Sky Vanguard", "golden_sword", "valkyrie_queen", "Defeat a Valkyrie Queen in the Aether.",
-                "Deal %d%% more direct melee damage to monsters while falling", 24, 40, 58),
+                "Jump while falling to plant a cloud for 3 seconds.",
+                "Sprint off the edge to lay up to 8 more clouds.",
+                "Friends and mounts can cross your path.",
+                "Free. 8-second cooldown."),
+        CROSSWIND(HEAVENLY, "crosswind", "Crosswind", "elytra", "slider", "Defeat a Slider in the Aether.",
+                "Ride a gust sideways with gliding wings or an equipped Aether cape.",
+                "Turn into the gust to climb.",
+                "Leave a current for 5 seconds. The next glider or active Jet Boots pilot catches it.",
+                "Use Adapt action in midair. Free. 8-second cooldown."),
+        SKY_VANGUARD(HEAVENLY, "sky_vanguard", "Valkyrie Dive", "golden_sword", "valkyrie_queen", "Defeat a Valkyrie Queen in the Aether.",
+                "Dive at a monster, break its guard and land safely.",
+                "Kick back up for a second dive within 3 seconds.",
+                "Land with a raised shield to launch nearby monsters.",
+                "Aim within 12 blocks while falling and use Adapt action. Free. 8-second cooldown."),
 
-        GLOAM_SIGHT(UMBRAL, "gloam_sight", "Gloam Sight", "golden_carrot", "caverns", "Reach a Midnight cavern biome.",
-                "Gain Night Vision at combined light level %d or below", 4, 7, 10),
-        NIGHT_SKIN(UMBRAL, "night_skin", "Night Skin", "crying_obsidian", "rockshroom", "Gather Rockshroom in the Midnight.",
-                "Take %d%% less monster damage at light level 5 or below", 22, 37, 52),
-        SHADOW_FEED(UMBRAL, "shadow_feed", "Shadow Feed", "fermented_spider_eye", "hunter", "Defeat a Hunter in the Midnight.",
-                "Restore %d health from a hostile kill at light level 5 or below, at most once every 3 seconds", 2, 3, 4),
+        GLOAM_SIGHT(UMBRAL, "gloam_sight", "Gloam Sight", "lantern", "caverns", "Reach a Midnight cavern biome.",
+                "See nearby monster silhouettes through smoke and haze within 12 blocks.",
+                "Hold a lantern and use Adapt action to clear a narrow viewing lane.",
+                "Aim at a hanging lantern to share the lane with camp for 30 seconds.",
+                "Use Adapt action again to lower the lantern. Free. No cooldown."),
+        NIGHT_SKIN(UMBRAL, "night_skin", "Rockshroom Veil", "brown_mushroom", "rockshroom", "Gather a Rockshroom with Silk Touch in the Midnight.",
+                "Spend a Rockshroom to hide from monsters more than 6 blocks away for 30 seconds.",
+                "Crouch to carry your shade.",
+                "Mark two growing Rockshrooms up to 12 blocks apart to hide everyone crossing for 30 seconds.",
+                "Use Adapt action with a Rockshroom or between two growing ones. One patch. No cooldown."),
+        SHADOW_FEED(UMBRAL, "shadow_feed", "Shadow Hunt", "fermented_spider_eye", "hunter", "Defeat a Hunter in the Midnight.",
+                "Take a slain monster's shadow and send it scouting up to 12 blocks into darkness.",
+                "Lunge to your shadow when it finds a monster.",
+                "Kill the quarry to send the shadow after another monster.",
+                "Use Adapt action within 10 seconds of a kill and again to lunge. Free. No cooldown."),
 
-        PEARL_SKIN(ALIEN, "pearl_skin", "Pearl Skin", "ender_pearl", "enderman", "Defeat an Enderman in the End.",
-                "Take %d%% less damage from your ender pearl teleport", 45, 75, 100),
-        STILL_AIR(ALIEN, "still_air", "Still Air", "shulker_shell", "shulker", "Defeat a Shulker in the End.",
-                "%d%% chance to resist a new Levitation effect", 50, 75, 100),
+        PEARL_SKIN(ALIEN, "pearl_skin", "Pearl Brake", "ender_pearl", "enderman", "Defeat an Enderman in the End.",
+                "Recall a flying pearl to cancel the jump.",
+                "Crouch to suspend or release the pearl for up to 10 seconds.",
+                "Aim up while crouching to arm safe landing. Unsafe pearls wait for footing or return.",
+                "Use Adapt action before impact. Only paid pearls return an item. No cooldown."),
+        STILL_AIR(ALIEN, "still_air", "Levitation Pilot", "shulker_shell", "shulker", "Defeat a Shulker in the End.",
+                "Steer Levitation where you look or crouch to hold height.",
+                "Look down to dive and land safely.",
+                "Hold a Shulker Shell to store or release the remaining lift.",
+                "Hold Adapt action to fly. Tap with a shell to transfer. Free. No cooldown."),
         VOID_ANCHOR(ALIEN, "void_anchor", "Void Anchor", "end_crystal", "dragon", "Defeat the Ender Dragon in the End.",
-                "Escape the void to your last safe footing in this dimension once every %d seconds", 180, 120, 75),
+                "Escape the void to your last safe footing every 180 seconds.",
+                "Recover your mount and cargo too. Recharges in 120 seconds.",
+                "Catch one consenting teammate too. Recharges in 75 seconds.",
+                "Automatic. Free. Share a 30-second recovery with other rescues. Use /voidanchor follow <player> or /voidanchor stop."),
 
-        CARAVAN_RATIONS(ARID, "caravan_rations", "Caravan Rations", "dried_kelp", "oasis", "Find an oasis in Atum.",
-                "Build up %d%% less hunger exhaustion", 22, 40, 58),
-        SUN_TEMPERED(ARID, "sun_tempered", "Sun-Tempered", "chiseled_sandstone", "bandits", "Defeat an Atum bandit in the sands.",
-                "Take %d%% less monster melee damage in hot biomes", 18, 32, 46),
-        PHARAOHS_GUARD(ARID, "pharaohs_guard", "Pharaoh's Guard", "golden_chestplate", "pharaoh", "Defeat a Pharaoh in Atum.",
-                "%d%% chance to prevent shield wear when blocking a hit", 40, 65, 90),
+        SANDSIGHT(ARID, "caravan_rations", "Sandsight", "spyglass", "oasis", "Find an oasis in Atum.",
+                "See 16 blocks through blowing sand and spot solid cover."),
+        DUNE_SURF(ARID, "sun_tempered", "Dune Surf", "sand", "bandits", "Defeat a bandit in Atum, such as a Brigand.",
+                "Slide downhill on sand and gravel without sinking or slowing down."),
+        SCARAB_GUARD(ARID, "pharaohs_guard", "Scarab Guard", "shield", "pharaoh", "Defeat a Pharaoh in Atum.",
+                "Block at the last moment to blind the attacking monster for 2 seconds."),
 
-        QUIET_SOLES(SOUL, "quiet_soles", "Quiet Soles", "white_wool", "echoing_forest", "Reach the Echoing Forest in the Otherside.",
-                "%d%% chance to muffle your step, swim, and landing vibrations", 45, 72, 95),
-        SONIC_WARD(SOUL, "sonic_ward", "Sonic Ward", "echo_shard", "temple", "Reach an Ancient Temple in the Otherside.",
-                "Take %d%% less damage from sonic booms", 55, 75, 90),
-        SOUL_INSULATION(SOUL, "soul_insulation", "Soul Insulation", "sculk_catalyst", "reinforced_echo", "Recover a Reinforced Echo Shard in the Otherside.",
-                "%d%% chance to resist a new Darkness or Blindness effect", 45, 70, 95),
+        QUIET_SOLES(SOUL, "quiet_soles", "Stolen Sound", "white_wool", "echoing_forest", "Reach the Echoing Forest in the Otherside.",
+                "Catch your next step, splash or landing.",
+                "Aim and throw the sound up to 12 blocks.",
+                "Crouch to record up to 16 sounds over 8 seconds. Replay them down another passage.",
+                "Use Adapt action to arm, then again to release. Free. No cooldown."),
+        SONIC_WARD(SOUL, "sonic_ward", "Sound Barrier", "shield", "temple", "Reach an Ancient Temple in the Otherside.",
+                "Raise a shield 5 to 10 ticks before a sonic boom to split it.",
+                "Protect anyone directly behind you within 5 blocks.",
+                "Send both waves sideways to push flanking monsters away.",
+                "Face the source. Free. No cooldown."),
+        SOUL_INSULATION(SOUL, "soul_insulation", "Echo Map", "echo_shard", "reinforced_echo", "Recover a Reinforced Echo Shard in the Otherside.",
+                "Tap an Echo Shard to map openings in the dark within 12 blocks.",
+                "See moving creatures as ripples even in Darkness.",
+                "Crouch to map from a noise heard in the past 5 seconds without making a sound.",
+                "Use Adapt action with a shard. Keep it. 2-second cooldown."),
 
-        DUSK_HUNTER(NIGHTOWL, "dusk_hunter", "Dusk Hunter", "bow", "naga", "Defeat a Naga in the Twilight Forest.",
-                "Deal %d%% more damage to monsters at light level 5 or below", 18, 33, 48),
-        WINTER_HIDE(NIGHTOWL, "winter_hide", "Winter Hide", "leather_chestplate", "alpha_yeti", "Defeat an Alpha Yeti in the Twilight Forest.",
-                "Take %d%% less freezing damage", 45, 75, 100),
-        TWILIGHT_RECOVERY(NIGHTOWL, "twilight_recovery", "Twilight Recovery", "glistering_melon_slice", "lich", "Defeat a Lich in the Twilight Forest.",
-                "Monster damage can restore 4 health when it leaves you below 40%% health, once every %d seconds", 75, 55, 40);
+        DUSK_HUNTER(NIGHTOWL, "dusk_hunter", "Serpent's Wake", "vine", "naga", "Defeat a Naga in the Twilight Forest.",
+                "Dash in a curve through forest smoke.",
+                "Look to steer and leave a clear trail for friends.",
+                "Crouch as you start to raise a wall of scales against pursuing monsters.",
+                "Use Adapt action on foot. Free. 8-second cooldown."),
+        WINTER_HIDE(NIGHTOWL, "winter_hide", "Yeti Mantle", "packed_ice", "alpha_yeti", "Defeat an Alpha Yeti in the Twilight Forest.",
+                "Catch freezing cold before you freeze solid.",
+                "Spend the cold to slam an ice ridge toward a target.",
+                "Use Adapt action on a chilled monster to throw it into the ridge and shatter it.",
+                "Automatic catch. Use Adapt action on the ground. Free. No cooldown."),
+        TWILIGHT_RECOVERY(NIGHTOWL, "twilight_recovery", "Lich's Last Trick", "amethyst_shard", "lich", "Defeat a Lich in the Twilight Forest.",
+                "At 40% health or less, leave a mirror image to draw the next monster hit.",
+                "Shatter the struck image to heal for the hit it took.",
+                "Raise three images. Each struck image fires a bolt back.",
+                "Automatic decoys last 6 seconds. Use Adapt action to heal. Free. 30-second cooldown.");
 
         final DimensionSkill realm;
         final Id id;
@@ -90,10 +162,10 @@ public final class DimensionAdaptations {
         final String name;
         final String description;
         final String stat;
-        final int[] ranks;
+        final List<String> details;
 
         Perk(DimensionSkill realm, String path, String name, String item, String proof, String description,
-             String stat, int... ranks) {
+             String stat, String... details) {
             this.realm = realm;
             this.id = Id.of("auram", realm.skill.getPath() + "/" + path);
             this.item = Id.of("minecraft", item);
@@ -101,11 +173,32 @@ public final class DimensionAdaptations {
             this.name = name;
             this.description = description;
             this.stat = stat;
-            this.ranks = ranks;
+            this.details = List.of(details);
         }
 
-        int value(int rank) {
-            return rank <= 0 ? 0 : ranks[Math.min(rank, ranks.length) - 1];
+        void stats(int level, StatLines lines) {
+            switch (this) {
+                case SANDSIGHT -> Sandsight.addStats(level, lines);
+                case DUNE_SURF -> DimensionDuneSurf.addStats(level, lines);
+                case SCARAB_GUARD -> DimensionScarabGuard.addStats(level, lines);
+                default -> {
+                    lines.addLore("I: " + stat);
+                    if (level >= 2) lines.addLore("II: " + details.get(0));
+                    if (level >= 3) lines.addLore("III: " + details.get(1));
+                    lines.addLore("Unlock: " + description);
+                    lines.addLore(details.get(2));
+                    lines.addLore("Turn off in Adapt.");
+                }
+            }
+        }
+
+        boolean markers(ServerPlayer player) {
+            var profile = AuramAdapt.profile(player);
+            return profile != null && profile.preferences().get(id, MARKS) == CommonPreferences.Toggle.ON;
+        }
+
+        boolean qualified(boolean arrived, Predicate<ResourceLocation> completed) {
+            return arrived && completed.test(proof);
         }
     }
 
@@ -113,33 +206,55 @@ public final class DimensionAdaptations {
 
     public static void register(ContentRegistrar registrar) {
         var messages = MessageBundle.builder();
+        var registered = new HashMap<Id, Perk>();
         for (Perk perk : Perk.values()) {
             if (!perk.realm.available()) continue;
-            BY_ID.put(perk.id, perk);
+            registered.put(perk.id, perk);
             String key = "adaptation." + perk.id.path().replace('/', '.');
             messages.message(key + ".name", perk.name);
-            messages.message(key + ".description", perk.description);
+            messages.message(key + ".description", perk.stat);
             registrar.adaptation(perk.realm.adaptId, perk.id, () -> new RealmAdaptation(perk));
         }
         registrar.messages(messages.build());
-        registrar.listener(new Unlocks());
+        registrar.listener(new Unlocks(registered));
     }
 
     static int benefit(ServerPlayer player, Perk perk) {
         if (!GameplaySkillXp.eligible(player)) return 0;
         var profile = AuramAdapt.profile(player);
         if (profile == null || !AuramSkills.permits(profile, perk.realm.adaptId)) return 0;
+        int learned = profile.level(perk.id);
+        if (learned <= 0 || !player.isAlive() || player.isRemoved() || !qualified(player, perk)) return 0;
         return AdaptApi.content().adaptation(perk.id)
-                .map(adaptation -> perk.value(adaptation.getActiveLevel(profile.player()))).orElse(0);
+                .map(adaptation -> rank(learned, adaptation.getActiveInteractLevel(profile.player(), profile.player().location())))
+                .orElse(0);
+    }
+
+    static int rank(int learned, int active) {
+        return Math.max(0, Math.min(3, Math.min(learned, active)));
+    }
+
+    private static boolean qualified(ServerPlayer player, Perk perk) {
+        return perk.qualified(DimensionProgress.hasArrived(player, perk.realm.level),
+                proof -> LegacyUnlocks.eligible(player, perk.id, DimensionProgress.completed(player, proof)));
     }
 
     public static final class Unlocks {
+        private final Map<Id, Perk> registered;
+
+        Unlocks(Map<Id, Perk> registered) {
+            this.registered = Map.copyOf(registered);
+        }
+
         @Handle
         public void onLearn(AdaptationLearnEvent event) {
-            Perk perk = BY_ID.get(event.adaptation());
-            if (perk == null || event.forced() || !(event.player() instanceof ModPlayerRef reference)) return;
-            if (!DimensionProgress.hasArrived(reference.handle(), perk.realm.level)
-                    || !DimensionProgress.completed(reference.handle(), perk.proof)) {
+            Perk perk = registered.get(event.adaptation());
+            if (perk == null) return;
+            if (!(event.player() instanceof ModPlayerRef reference)) {
+                event.setCancelled(true);
+                return;
+            }
+            if (!GameplaySkillXp.eligible(reference.handle()) || !qualified(reference.handle(), perk)) {
                 event.setCancelled(true);
                 reference.handle().displayClientMessage(Component.literal(perk.description), true);
             }
@@ -157,8 +272,17 @@ public final class DimensionAdaptations {
         }
 
         @Override
+        public List<PlayerPreference<?>> getPlayerPreferences() {
+            if (perk == Perk.SANDSIGHT) return List.of(CommonPreferences.ENABLED, DIRECTIONS);
+            return switch (perk) {
+                case TRAIL_RATIONS, DEEP_DELVER, GLOAM_SIGHT, SOUL_INSULATION, SHADOW_FEED -> List.of(CommonPreferences.ENABLED, MARKS);
+                default -> List.of(CommonPreferences.ENABLED);
+            };
+        }
+
+        @Override
         public void addStats(int level, StatLines lines) {
-            lines.addLore(perk.stat.formatted(perk.value(Math.max(1, level))));
+            perk.stats(level, lines);
         }
     }
 

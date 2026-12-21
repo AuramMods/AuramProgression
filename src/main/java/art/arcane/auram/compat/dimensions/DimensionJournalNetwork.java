@@ -24,6 +24,8 @@ public final class DimensionJournalNetwork {
     private DimensionJournalNetwork() {}
 
     public static void register() {
+        SandsightNetwork.register();
+        DimensionPlatforms.register();
         CHANNEL.messageBuilder(Arrivals.class, 0, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((message, out) -> out.writeByte(message.mask()))
                 .decoder(in -> new Arrivals(in.readUnsignedByte()))
