@@ -19,6 +19,14 @@ public class VisibilityShapeTest {
     private static final Vec3 BEYOND = new Vec3(4, 65, 0);
 
     @Test
+    public void missingWakeAndUnusedCutEndpointsHaveZeroRadius() {
+        for (boolean start : List.of(true, false)) {
+            var endpoint = VisibilityUniforms.point(null, start);
+            assertArrayEquals(new float[4], new float[]{endpoint.x, endpoint.y, endpoint.z, endpoint.w}, 0f);
+        }
+    }
+
+    @Test
     public void masterworkCannotGrantAPurchaseOrAnExtraAction() {
         assertEquals(0, VisibilityAccess.capped(0, 3));
         assertEquals(0, VisibilityAccess.capped(3, 0));

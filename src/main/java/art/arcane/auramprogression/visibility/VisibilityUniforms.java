@@ -26,8 +26,8 @@ public final class VisibilityUniforms {
         return slot < cuts.size() ? cuts.get(slot) : null;
     }
 
-    private static Vector4f point(VisibilityShape shape, boolean start) {
-        if (shape == null) return new Vector4f();
+    static Vector4f point(VisibilityShape shape, boolean start) {
+        if (shape == null) return new Vector4f(0f);
         var camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         var relative = (start ? shape.start() : shape.end()).subtract(camera);
         float width = start ? shape.startRadius() : shape.radius();
