@@ -587,15 +587,7 @@ final class OriginIntegration implements Playtest.Scenario {
                 receipts(actor, "adventureprogression.compat.imperium.AlterationProgress", "remember", "edit/set");
                 buy(actor, "alteration/survey_prism", 1);
                 block(actor, core, "imperium:roh_core");
-                var tile = actor.level().getBlockEntity(core);
-                var wand = stack("imperium:wand");
-                var type = Class.forName("art.arcane.imperium.item.WandItem");
-                var world = actor.level().dimension().location();
-                type.getMethod("bindToCore", ItemStack.class, BlockPos.class, ResourceLocation.class, UUID.class)
-                        .invoke(null, wand, core, world, tile.getClass().getMethod("getNetworkId").invoke(tile));
-                type.getMethod("setSelectionPos1", ItemStack.class, BlockPos.class, ResourceLocation.class).invoke(null, wand, first, world);
-                type.getMethod("setSelectionPos2", ItemStack.class, BlockPos.class, ResourceLocation.class).invoke(null, wand, first.east(), world);
-                hands(actor, wand, new ItemStack(Items.BRICKS));
+                hands(actor, stack("imperium:wand"), new ItemStack(Items.BRICKS));
             }
             case 1 -> {
                 var rules = Class.forName("art.arcane.imperium.customization.RuleActor");
@@ -603,6 +595,11 @@ final class OriginIntegration implements Playtest.Scenario {
                 try (var scope = (AutoCloseable) rules.getMethod("enter", ServerPlayer.class).invoke(null, actor)) {
                     var personal = service.getMethod("active", ServerPlayer.class).invoke(null, actor);
                     check(personal != null, "Missing Aristocrat starter core");
+                    var manager = Class.forName("art.arcane.imperium.edit.RohEditManager");
+                    var session = manager.getMethod("get", ServerPlayer.class).invoke(null, actor);
+                    check(Boolean.TRUE.equals(session.getClass().getMethod("personalContext").invoke(session)), "Expected a personal Roh selection");
+                    session.getClass().getMethod("setPos1", BlockPos.class).invoke(session, first);
+                    session.getClass().getMethod("setPos2", BlockPos.class).invoke(session, first.east());
                     personal.getClass().getMethod("setStoredRoh", double.class).invoke(personal, 1d);
                     use(actor, "auram:alteration/ghost");
                     double balance = (double) personal.getClass().getMethod("getStoredRoh").invoke(personal);
