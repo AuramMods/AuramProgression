@@ -35,10 +35,7 @@ import static art.arcane.auram.compat.dimensions.DimensionAdaptations.Perk;
 public final class DimensionPlatforms {
     private static final Map<ServerLevel, List<Tile>> ACTIVE = new WeakHashMap<>();
     private static final Map<ServerPlayer, List<Tile>> SENT = new WeakHashMap<>();
-    private static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
-            .named(ResourceLocation.fromNamespaceAndPath(AuramProgression.MOD_ID, "dimension_platforms"))
-            .networkProtocolVersion(() -> "1").clientAcceptedVersions(NetworkRegistry.acceptMissingOr("1"))
-            .serverAcceptedVersions(NetworkRegistry.acceptMissingOr("1")).simpleChannel();
+    private static SimpleChannel channel;
 
     private DimensionPlatforms() {}
 
@@ -61,41 +58,46 @@ public final class DimensionPlatforms {
     private record Outlines(ResourceLocation dimension, int[] ids) {}
 
     static void register() {
-        CHANNEL.messageBuilder(Frame.class, 0, NetworkDirection.PLAY_TO_CLIENT)
+        channel = NetworkRegistry.ChannelBuilder
+                .named(ResourceLocation.fromNamespaceAndPath(AuramProgression.MOD_ID, "dimension_platforms"))
+                .networkProtocolVersion(() -> "1").clientAcceptedVersions(NetworkRegistry.acceptMissingOr("1"))
+                .serverAcceptedVersions(NetworkRegistry.acceptMissingOr("1")).simpleChannel();
+        channel.messageBuilder(Frame.class, 0, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((frame, out) -> out.writeResourceLocation(frame.dimension).writeCollection(frame.tiles, (buf, tile) -> tile.write(buf)))
                 .decoder(in -> new Frame(in.readResourceLocation(), in.readList(Tile::read)))
                 .consumerMainThread((frame, context) -> DimensionPlatformClient.receive(frame.dimension, frame.tiles)).add();
-        CHANNEL.messageBuilder(Jump.class, 1, NetworkDirection.PLAY_TO_SERVER)
+        channel.messageBuilder(Jump.class, 1, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((jump, out) -> {}).decoder(in -> new Jump())
                 .consumerMainThread((jump, context) -> DimensionHeavenly.jump(context.get().getSender())).add();
-        CHANNEL.messageBuilder(Outlines.class, 2, NetworkDirection.PLAY_TO_CLIENT)
+        channel.messageBuilder(Outlines.class, 2, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((frame, out) -> out.writeResourceLocation(frame.dimension).writeVarIntArray(frame.ids))
                 .decoder(in -> new Outlines(in.readResourceLocation(), in.readVarIntArray(12)))
                 .consumerMainThread((frame, context) -> DimensionPlatformClient.outlines(frame.dimension, frame.ids)).add();
-        CHANNEL.messageBuilder(DimensionEcho.Frame.class, 3, NetworkDirection.PLAY_TO_CLIENT)
+        channel.messageBuilder(DimensionEcho.Frame.class, 3, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(DimensionEcho.Frame::write).decoder(DimensionEcho.Frame::read)
                 .consumerMainThread((frame, context) -> DimensionPlatformClient.echo(frame)).add();
     }
 
     static void echo(ServerPlayer player, DimensionEcho.Frame frame) {
         var connection = player.connection.connection;
-        if (connection.isMemoryConnection() || CHANNEL.isRemotePresent(connection)) {
-            CHANNEL.sendTo(frame, connection, NetworkDirection.PLAY_TO_CLIENT);
+        if (connection.isMemoryConnection() || channel.isRemotePresent(connection)) {
+            channel.sendTo(frame, connection, NetworkDirection.PLAY_TO_CLIENT);
         }
     }
 
     static void outlines(ServerPlayer player, int[] ids) {
         var connection = player.connection.connection;
-        if (connection.isMemoryConnection() || CHANNEL.isRemotePresent(connection)) {
-            CHANNEL.sendTo(new Outlines(player.level().dimension().location(), ids), connection, NetworkDirection.PLAY_TO_CLIENT);
+        if (connection.isMemoryConnection() || channel.isRemotePresent(connection)) {
+            channel.sendTo(new Outlines(player.level().dimension().location(), ids), connection, NetworkDirection.PLAY_TO_CLIENT);
         }
     }
 
     static void jump(Connection connection) {
-        if (connection.isMemoryConnection() || CHANNEL.isRemotePresent(connection)) CHANNEL.sendToServer(new Jump());
+        if (channel != null && (connection.isMemoryConnection() || channel.isRemotePresent(connection))) channel.sendToServer(new Jump());
     }
 
     public static List<VoxelShape> collisions(Entity entity, Level level, AABB bounds, Vec3 movement, List<VoxelShape> original) {
+        if (channel == null) return original;
         if (entity instanceof Mob mob && level instanceof ServerLevel server && server.getServer().isSameThread()) {
             original = DimensionNightowl.scales(mob, bounds.expandTowards(movement), original);
         }
@@ -154,8 +156,8 @@ public final class DimensionPlatforms {
             }
             if (nearby.equals(SENT.getOrDefault(viewer, List.of()))) continue;
             var connection = viewer.connection.connection;
-            if (connection.isMemoryConnection() || CHANNEL.isRemotePresent(connection)) {
-                CHANNEL.sendTo(new Frame(level.dimension().location(), nearby), connection, NetworkDirection.PLAY_TO_CLIENT);
+            if (connection.isMemoryConnection() || channel.isRemotePresent(connection)) {
+                channel.sendTo(new Frame(level.dimension().location(), nearby), connection, NetworkDirection.PLAY_TO_CLIENT);
                 SENT.put(viewer, nearby);
             }
         }
